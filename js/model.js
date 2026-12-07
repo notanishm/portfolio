@@ -12,9 +12,14 @@ const Model = {
   state: {
     screen: "home",
     menuIndex: 0,
+    slotIndex: 0,
+    slots: null,
     reposLoaded: false,
     skillsBuilt: false,
+    statIndex: 0,
     certsBuilt: false,
+    certIndex: 0,
+    certListing: false,
   },
 
   featured: [
@@ -94,26 +99,46 @@ const Model = {
     Ruby: "#701516", Shell: "#89e051",
   },
 
+  /* Five social-stat style groups, one per point of the skills star.
+     Rank (1–5) comes from the group's average; titles are per-rank. */
   skills: [
-    { group: "Languages", items: [
-      ["Python", 92], ["Java", 85], ["C#", 80], ["C/C++", 75],
-      ["JavaScript", 88], ["Ruby", 70], ["PHP", 72], ["SQL", 78],
-    ]},
-    { group: "Frameworks", items: [
-      ["Django", 82], [".NET", 78], ["React", 86], ["Angular", 80],
-      ["AngularJS", 72], ["Ruby on Rails", 68], ["Flask", 76], ["CustomTkinter", 65],
-    ]},
-    { group: "Security", items: [
-      ["OWASP Top 10", 90], ["API Security", 85], ["Cryptography", 82],
-      ["Fernet Encryption", 78], ["Secure Coding", 88], ["HIPAA", 80],
-      ["Vulnerability Assessment", 82],
-    ]},
-    { group: "Tools", items: [
-      ["Git & GitHub", 88], ["Linux", 82], ["REST APIs", 84],
-      ["JSON", 80], ["Socket Programming", 76], ["Multi-threading", 74],
-      ["Network Security", 78], ["CI/CD", 72],
-    ]},
+    { group: "Security", icon: "shield",
+      titles: ["Exposed", "Guarded", "Hardened", "Fortified", "Impenetrable"],
+      items: [
+        ["OWASP Top 10", 90], ["API Security", 85], ["Cryptography", 82],
+        ["Fernet Encryption", 78], ["Secure Coding", 88], ["HIPAA", 80],
+        ["Vulnerability Assessment", 82],
+      ]},
+    { group: "Languages", icon: "bubble",
+      titles: ["Mumbling", "Conversant", "Fluent", "Polyglot", "Silver-Tongued"],
+      items: [
+        ["Python", 92], ["Java", 85], ["C#", 80], ["C/C++", 75],
+        ["JavaScript", 88], ["Ruby", 70], ["PHP", 72], ["SQL", 78],
+      ]},
+    { group: "Frameworks", icon: "layers",
+      titles: ["Tinkering", "Assembling", "Structured", "Architect", "Visionary"],
+      items: [
+        ["Django", 82], [".NET", 78], ["React", 86], ["Angular", 80],
+        ["AngularJS", 72], ["Ruby on Rails", 68], ["Flask", 76], ["CustomTkinter", 65],
+      ]},
+    { group: "Systems", icon: "nodes",
+      titles: ["Lagging", "Responsive", "Concurrent", "Multithreaded", "Unblockable"],
+      items: [
+        ["Socket Programming", 76], ["Multi-threading", 74], ["Network Security", 78],
+      ]},
+    { group: "Tools", icon: "gear",
+      titles: ["Fumbling", "Handy", "Resourceful", "Seasoned", "Masterful"],
+      items: [
+        ["Git & GitHub", 88], ["Linux", 82], ["REST APIs", 84],
+        ["JSON", 80], ["CI/CD", 72],
+      ]},
   ],
+
+  skillRank(g) {
+    const avg = g.items.reduce((a, [, v]) => a + v, 0) / g.items.length;
+    const level = avg >= 85 ? 5 : avg >= 80 ? 4 : avg >= 75 ? 3 : avg >= 70 ? 2 : 1;
+    return { avg: Math.round(avg), level, title: g.titles[level - 1] };
+  },
 
   certifications: [
     {
@@ -159,6 +184,34 @@ const Model = {
     },
   ],
 
+  /* Turn featured entries + GitHub repos into "save slots" for the
+     Projects load screen. Missing GitHub data stays null and its row is hidden. */
+  buildSlots(featuredData = {}, repos = []) {
+    const pretty = n => n.replace(/[-_]/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+    const feat = this.featured.map(f => {
+      const r = featuredData[f.url.split("/").pop().toLowerCase()] || {};
+      return {
+        title: f.title, tag: f.tag, color: f.color, url: f.url, desc: f.desc,
+        featured: true,
+        lang: r.language || f.tag,
+        stars: r.stargazers_count ?? null,
+        size: r.size ?? null,
+      };
+    });
+    const rest = repos.map(r => ({
+      title: pretty(r.name),
+      tag: r.language || "Repo",
+      color: this.langColors[r.language] || "#e60012",
+      url: r.html_url,
+      desc: r.description || "No description yet, but the code speaks for itself.",
+      featured: false,
+      lang: r.language || "Code",
+      stars: r.stargazers_count ?? 0,
+      size: r.size ?? null,
+    }));
+    return [...feat, ...rest];
+  },
+
   async fetchRepos() {
     const skip = new Set([
       ...this.featuredRepoNames,
@@ -170,10 +223,15 @@ const Model = {
         `https://api.github.com/users/${this.githubUser}/repos?per_page=100&sort=updated`
       );
       if (!res.ok) throw new Error(res.status);
-      const repos = (await res.json()).filter(r => !r.fork && !hide(r.name));
-      return { repos, live: true };
+      const all = (await res.json()).filter(r => !r.fork);
+      const featuredData = {};
+      all.forEach(r => {
+        const key = r.name.toLowerCase();
+        if (this.featuredRepoNames.includes(key)) featuredData[key] = r;
+      });
+      return { repos: all.filter(r => !hide(r.name)), featuredData, live: true };
     } catch {
-      return { repos: this.fallbackRepos.filter(r => !hide(r.name)), live: false };
+      return { repos: this.fallbackRepos.filter(r => !hide(r.name)), featuredData: {}, live: false };
     }
   },
 };

@@ -5,6 +5,8 @@
 const Controller = {
 
   transitioning: false,
+  reposLoading: false,
+  lastWheel: 0,
   audioUnlocked: false,
   userMuted: false,
   bgmHeldSilent: false,
@@ -12,6 +14,9 @@ const Controller = {
   init() {
     View.init();
     this.bindMenu();
+    this.bindSlots();
+    this.bindStats();
+    this.bindCerts();
     this.bindKeyboard();
     this.bindAudioUnlock();
     this.bindBgm();
@@ -66,6 +71,8 @@ const Controller = {
     if (this.transitioning || screen === Model.state.screen) return;
     this.transitioning = true;
     this.play();
+    const fromHome = Model.state.screen === "home";
+    if (fromHome) View.confirmMenu(true);
 
     View.wipe(
       () => {
@@ -75,7 +82,7 @@ const Controller = {
         if (screen === "skills") this.loadSkills();
         if (screen === "certifications") this.loadCertifications();
       },
-      () => { this.transitioning = false; }
+      () => { this.transitioning = false; View.confirmMenu(false); }
     );
   },
 
@@ -89,29 +96,75 @@ const Controller = {
 
   /* ---------- Screen data loading ---------- */
   async loadProjects() {
-    View.renderFeatured(Model.featured);
-    if (Model.state.reposLoaded) return;
-    const { repos, live } = await Model.fetchRepos();
-    const status = live
+    if (!Model.state.slots) {
+      Model.state.slots = Model.buildSlots();
+      View.renderSlots(Model.state.slots);
+    }
+    View.replaySlotIntro();
+    this.selectSlot(Model.state.slotIndex, true);
+    if (Model.state.reposLoaded || this.reposLoading) return;
+    this.reposLoading = true;
+    const { repos, featuredData, live } = await Model.fetchRepos();
+    Model.state.slots = Model.buildSlots(featuredData, repos);
+    View.renderSlots(Model.state.slots);
+    View.setRepoStatus(live
       ? `${repos.length} repositories · live from GitHub`
-      : "Showing pinned work · GitHub API unavailable right now";
-    View.renderRepos(repos, status, Model);
+      : "Showing pinned work · GitHub API unavailable right now");
+    this.selectSlot(Model.state.slotIndex, true);
     Model.state.reposLoaded = true;
+    this.reposLoading = false;
+  },
+
+  selectSlot(index, silent) {
+    const slots = Model.state.slots;
+    if (!slots || !slots.length) return;
+    const next = Math.max(0, Math.min(slots.length - 1, index));
+    if (!silent && next !== Model.state.slotIndex) this.play();
+    Model.state.slotIndex = next;
+    View.selectSlot(next);
+  },
+
+  openSlot() {
+    const s = Model.state.slots && Model.state.slots[Model.state.slotIndex];
+    if (!s) return;
+    this.play();
+    window.open(s.url, "_blank", "noopener");
   },
 
   loadSkills() {
     if (!Model.state.skillsBuilt) {
-      View.renderSkills(Model.skills);
+      View.renderSkills(Model.skills, Model.skills.map(g => Model.skillRank(g)));
       Model.state.skillsBuilt = true;
     }
-    View.animateSkillBars();
+    View.replayStatIntro();
+    this.selectStat(Model.state.statIndex, true);
+  },
+
+  selectStat(index, force) {
+    const n = Model.skills.length;
+    const next = ((index % n) + n) % n;
+    if (!force && next === Model.state.statIndex) return;
+    if (!force) this.play();
+    Model.state.statIndex = next;
+    const g = Model.skills[next];
+    View.showStat(next, g, Model.skillRank(g));
   },
 
   loadCertifications() {
     if (!Model.state.certsBuilt) {
-      View.renderCertifications(Model.certifications);
+      View.renderCertParty(Model.certifications);
       Model.state.certsBuilt = true;
     }
+    this.selectCert(Model.state.certIndex, true);
+  },
+
+  selectCert(index, force) {
+    const n = Model.certifications.length;
+    const next = ((index % n) + n) % n;
+    if (!force && next === Model.state.certIndex) return;
+    if (!force) this.play();
+    Model.state.certIndex = next;
+    View.showCert(next, Model.certifications[next]);
   },
 
   /* ---------- Sound ---------- */
@@ -215,6 +268,78 @@ const Controller = {
     });
   },
 
+  bindSlots() {
+    const list = View.els.slotList;
+    const screen = document.getElementById("screen-projects");
+
+    // First click on a slot selects it; clicking the selected slot opens it.
+    list.addEventListener("click", e => {
+      const el = e.target.closest(".slot");
+      if (!el) return;
+      const i = Number(el.dataset.i);
+      if (i !== Model.state.slotIndex) { e.preventDefault(); this.selectSlot(i); }
+      else this.play();
+    });
+    // Keyboard focus (Tab) follows the selection; mouse focus does not.
+    list.addEventListener("focusin", e => {
+      const el = e.target.closest(".slot");
+      if (el && el.matches(":focus-visible")) this.selectSlot(Number(el.dataset.i));
+    });
+
+    screen.addEventListener("wheel", e => {
+      if (View.compactLoad() || Math.abs(e.deltaY) < 4) return;
+      e.preventDefault();
+      const now = performance.now();
+      if (now - this.lastWheel < 150) return;
+      this.lastWheel = now;
+      this.selectSlot(Model.state.slotIndex + Math.sign(e.deltaY));
+    }, { passive: false });
+
+    let touchY = null;
+    screen.addEventListener("touchstart", e => { touchY = e.touches[0].clientY; }, { passive: true });
+    screen.addEventListener("touchend", e => {
+      if (touchY == null || View.compactLoad()) return;
+      const dy = touchY - e.changedTouches[0].clientY;
+      if (Math.abs(dy) > 40) this.selectSlot(Model.state.slotIndex + Math.sign(dy));
+      touchY = null;
+    }, { passive: true });
+  },
+
+  bindStats() {
+    const labels = document.getElementById("stat-labels");
+    labels.addEventListener("click", e => {
+      const b = e.target.closest(".stat");
+      if (b) this.selectStat(Number(b.dataset.i));
+    });
+    labels.addEventListener("focusin", e => {
+      const b = e.target.closest(".stat");
+      if (b) this.selectStat(Number(b.dataset.i));
+    });
+  },
+
+  bindCerts() {
+    const party = document.getElementById("eq-party");
+    ["click", "focusin"].forEach(type =>
+      party.addEventListener(type, e => {
+        const b = e.target.closest(".eq-member");
+        if (b) this.selectCert(Number(b.dataset.i));
+      }));
+    // Picking a slot opens the module list, like choosing an equipment slot.
+    document.getElementById("eq-slots").addEventListener("click", e => {
+      if (e.target.closest(".eq-slot")) this.openCertList(true);
+    });
+    document.getElementById("eq-list").addEventListener("click", e => {
+      if (e.target.closest(".eq-list-back")) this.openCertList(false);
+    });
+  },
+
+  openCertList(on) {
+    if (Model.state.certListing === on) return;
+    Model.state.certListing = on;
+    this.play();
+    View.setCertListing(on);
+  },
+
   bindKeyboard() {
     addEventListener("keydown", e => {
       if (e.target.closest("#audio-dock, input, textarea")) return;
@@ -224,6 +349,23 @@ const Controller = {
         else if (e.key === "Enter") {
           this.goTo(View.els.menuItems[Model.state.menuIndex].dataset.target);
         }
+      } else if (Model.state.screen === "certifications") {
+        if (e.key === "ArrowDown" || e.key === "ArrowRight") { this.selectCert(Model.state.certIndex + 1); e.preventDefault(); }
+        else if (e.key === "ArrowUp" || e.key === "ArrowLeft") { this.selectCert(Model.state.certIndex - 1); e.preventDefault(); }
+        else if (e.key === "Enter" && !e.target.closest("a,button")) this.openCertList(true);
+        else if (e.key === "Escape") {
+          if (Model.state.certListing) this.openCertList(false);
+          else this.goTo("home");
+        }
+      } else if (Model.state.screen === "skills") {
+        if (e.key === "ArrowRight" || e.key === "ArrowDown") { this.selectStat(Model.state.statIndex + 1); e.preventDefault(); }
+        else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { this.selectStat(Model.state.statIndex - 1); e.preventDefault(); }
+        else if (e.key === "Escape") this.goTo("home");
+      } else if (Model.state.screen === "projects" && Model.state.slots) {
+        if (e.key === "ArrowDown") { this.selectSlot(Model.state.slotIndex + 1); e.preventDefault(); }
+        else if (e.key === "ArrowUp") { this.selectSlot(Model.state.slotIndex - 1); e.preventDefault(); }
+        else if (e.key === "Enter" && !e.target.closest("a,button")) this.openSlot();
+        else if (e.key === "Escape") this.goTo("home");
       } else if (e.key === "Escape") {
         this.goTo("home");
       }
