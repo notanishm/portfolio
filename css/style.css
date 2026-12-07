@@ -616,6 +616,7 @@ body.font-ready .slot-no{visibility:visible;}
   font-size:18px;color:#000;margin-top:4px;transform:rotate(-5deg);
 }
 .slot-size{margin-top:14px;display:flex;align-items:baseline;justify-content:flex-end;gap:12px;}
+.slot-side [hidden]{display:none !important;}
 .slot-size span{
   font-family:'Archivo Black','Arial Black',Impact,sans-serif;font-style:italic;
   font-size:14px;text-transform:uppercase;color:#000;letter-spacing:.04em;

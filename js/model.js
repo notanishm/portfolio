@@ -185,7 +185,7 @@ const Model = {
   ],
 
   /* Turn featured entries + GitHub repos into "save slots" for the
-     Projects load screen. Missing GitHub data stays null and is drawn as ???. */
+     Projects load screen. Missing GitHub data stays null and its row is hidden. */
   buildSlots(featuredData = {}, repos = []) {
     const pretty = n => n.replace(/[-_]/g, " ").replace(/\b\w/g, c => c.toUpperCase());
     const feat = this.featured.map(f => {
@@ -196,7 +196,6 @@ const Model = {
         lang: r.language || f.tag,
         stars: r.stargazers_count ?? null,
         size: r.size ?? null,
-        pushed: r.pushed_at || null,
       };
     });
     const rest = repos.map(r => ({
@@ -209,7 +208,6 @@ const Model = {
       lang: r.language || "Code",
       stars: r.stargazers_count ?? 0,
       size: r.size ?? null,
-      pushed: r.pushed_at || null,
     }));
     return [...feat, ...rest];
   },

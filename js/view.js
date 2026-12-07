@@ -296,7 +296,8 @@ const View = {
   },
 
   slotFields(s) {
-    const f = { size: "???", stars: "?", lang: s.lang };
+    // left empty when GitHub didn't answer; the matching rows are hidden
+    const f = { size: "", stars: "", lang: s.lang };
     if (s.size != null) f.size = s.size >= 1024 ? (s.size / 1024).toFixed(1) + " MB" : s.size + " KB";
     if (s.stars != null) f.stars = String(s.stars);
     return f;
@@ -320,9 +321,9 @@ const View = {
               <h3 class="slot-title p5-title">${e(s.title)}</h3>
             </div>
             <div class="slot-side">
-              <div class="slot-lv"><small>&#9733;</small><span data-f="stars">${e(f.stars)}</span></div>
+              <div class="slot-lv" data-show="stars"${f.stars ? "" : " hidden"}><small>&#9733;</small><span data-f="stars">${e(f.stars)}</span></div>
               <div class="slot-lang" data-f="lang">${e(f.lang)}</div>
-              <div class="slot-size"><span>File size</span><b data-f="size">${e(f.size)}</b></div>
+              <div class="slot-size" data-show="size"${f.size ? "" : " hidden"}><span>File size</span><b data-f="size">${e(f.size)}</b></div>
             </div>
           </div>
           <p class="slot-desc">${e(s.desc)}</p>
@@ -343,6 +344,7 @@ const View = {
       if (el && el.dataset.url === s.url) {
         const f = this.slotFields(s);
         el.querySelectorAll("[data-f]").forEach(x => { x.textContent = f[x.dataset.f]; });
+        el.querySelectorAll("[data-show]").forEach(x => { x.hidden = !f[x.dataset.show]; });
       } else {
         const a = document.createElement("a");
         a.className = "slot fresh";
