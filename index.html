@@ -32,6 +32,13 @@
        onload="document.body.classList.add('has-art-contact')" onerror="this.remove()">
   <img class="menu-art" id="art-certifications" src="assets/menus/certifications.jpg" alt=""
        onload="document.body.classList.add('has-art-certifications')" onerror="this.remove()">
+  <div class="bg-layer" id="bg-rankup">
+    <div class="rk-dim"></div>
+    <div class="rk-band"></div>
+    <div class="rk-band thin"></div>
+    <div class="rk-flash"></div>
+    <svg class="rk-chains" id="rk-chains" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice"></svg>
+  </div>
   <div class="bg-layer" id="bg-halftone"></div>
   <div class="bg-layer" id="bg-vignette"></div>
 </div>
@@ -45,6 +52,9 @@
   <div class="flash"></div>
 </div>
 
+<!-- Diagonal shard sweep used for in-screen transitions -->
+<div id="shards" aria-hidden="true"><i class="s1"></i><i class="s2"></i><i class="s3"></i></div>
+
 <!-- Custom animated cursor + select sound -->
 <div id="cursor" aria-hidden="true"></div>
 <audio id="sfx-select" src="assets/sfx/select.mp3" preload="auto"></audio>
@@ -53,7 +63,13 @@
 <div id="shell">
   <div id="hud-top">
     <div class="hud-tag">Portfolio // Anish Maisekar</div>
-    <div class="hud-tag alt">Pune · B.E. Application Security</div>
+    <div class="hud-right">
+      <div class="cal-stamp" id="cal-stamp" role="img" aria-label="Today's date">
+        <span class="cal-md" id="cal-md"></span>
+        <span class="cal-dow" id="cal-dow"></span>
+        <span class="cal-tod" id="cal-tod"></span>
+      </div>
+    </div>
   </div>
 
   <div id="stage">
@@ -91,42 +107,102 @@
 
     <!-- PROJECTS -->
     <section class="screen sub" id="screen-projects" aria-label="Projects">
-      <button class="exit-btn" data-back>ESC · BACK</button>
-      <div class="screen-head"><span class="p5-title" data-ransom="PROJECTS"></span></div>
-      <div class="grid-label"><span class="bar"></span>Featured</div>
-      <div id="feat-grid" class="grid"></div>
-      <div class="grid-label"><span class="bar"></span>All repositories</div>
-      <div id="repo-status">Contacting GitHub&hellip;</div>
-      <div id="repo-grid" class="grid"></div>
+      <div class="load-head">
+        <button class="exit-btn" data-back>ESC · BACK</button>
+        <div class="screen-head"><span class="p5-title" data-ransom="PROJECTS"></span></div>
+      </div>
+      <div class="load-stage" id="load-stage">
+        <div class="slot-gauge" aria-hidden="true"><span id="slot-thumb"></span></div>
+        <div class="slot-tilt">
+          <div class="slot-list" id="slot-list" role="list"></div>
+        </div>
+      </div>
     </section>
 
     <!-- SKILLS -->
     <section class="screen sub" id="screen-skills" aria-label="Skills">
-      <button class="exit-btn" data-back>ESC · BACK</button>
-      <div class="screen-head"><span class="p5-title" data-ransom="SKILLS"></span></div>
-      <div id="skills-body"></div>
+      <div class="skills-head">
+        <button class="exit-btn" data-back>ESC · BACK</button>
+        <div class="screen-head"><span class="p5-title" data-ransom="SKILLS"></span></div>
+      </div>
+      <div class="stats" id="skills-body">
+        <div class="stat-star">
+          <svg id="stat-svg" viewBox="-150 -150 300 300" aria-hidden="true"></svg>
+          <div class="stat-labels" id="stat-labels"></div>
+        </div>
+        <div class="stat-panel">
+          <div class="stat-panel-in" id="stat-panel" aria-live="polite"></div>
+        </div>
+      </div>
     </section>
 
     <!-- CERTIFICATIONS -->
     <section class="screen sub" id="screen-certifications" aria-label="Certifications">
       <button class="exit-btn" data-back>ESC · BACK</button>
-      <div class="screen-head"><span class="p5-title" data-ransom="CERTIFICATIONS"></span></div>
-      <div id="cert-body"></div>
+      <div class="equip" id="cert-body">
+        <div class="eq-party" id="eq-party" role="tablist" aria-label="Certifications"></div>
+        <div class="eq-slots" id="eq-slots" aria-live="polite"></div>
+        <div class="eq-list" id="eq-list" aria-live="polite"></div>
+        <div class="eq-command">
+          <h2 class="eq-title"><span class="p5-title" data-ransom="CERTIFICATIONS"></span></h2>
+        </div>
+      </div>
     </section>
 
     <!-- ABOUT -->
-    <section class="screen sub align-right" id="screen-about" aria-label="About">
+    <section class="screen sub" id="screen-about" aria-label="About">
       <button class="exit-btn" data-back>ESC · BACK</button>
       <div class="screen-head"><span class="p5-title" data-ransom="ABOUT"></span></div>
-      <div class="paper about-sheet">
-        <figure class="about-photo">
-          <img src="assets/me.jpg" alt="Anish Maisekar" onerror="this.parentElement.remove()">
-          <figcaption>Anish &middot; Pune</figcaption>
+      <div class="rankup">
+        <figure class="arcana-card">
+          <div class="arcana-flip">
+            <div class="arcana-inner" id="arcana-inner">
+              <span class="arcana-num p5-title">0</span>
+              <div class="arcana-art">
+                <img src="assets/me.jpg" alt="Anish Maisekar" onerror="this.remove()">
+              </div>
+              <figcaption class="arcana-name p5-title">Le Mat</figcaption>
+            </div>
+          </div>
         </figure>
-        <div class="about-copy">
-          <p class="quote">Bachelor of Engineering student specializing in <strong>application security and software development</strong>. Proficient in Python, Java, C#, and JavaScript frameworks with hands-on experience in cryptography, socket programming, and API security.</p>
-          <p>I am currently pursuing my <span class="stamp">Bachelor of Engineering</span> at P.E.S Modern College of Engineering, Pune University. I combine security-first thinking with full-stack development, building applications that are both functional and resilient. Certified in <span class="stamp">OWASP Top 10</span>, <span class="stamp">HIPAA compliance</span>, and secure coding practices, I specialize in making software leak-free, scalable, and accessible.</p>
-          <p>From building agriculture intelligence apps powered by Google Generative AI to crafting full-stack monorepos with Next.js and Fastify, I thrive on turning complex problems into clean, working code. Whether I am architecting secure APIs, training XGBoost models for loan default prediction, or building 3D pathfinding visualizers, I am driven by the belief that the best technology is built not just to work, but to work <em>securely</em> for real people.</p>
+
+        <div class="rankup-info">
+          <div class="confidant">
+            <span class="confidant-tag"><span>Confidant</span></span>
+            <span class="confidant-name"><span class="p5-title">Anish Maisekar</span></span>
+          </div>
+
+          <div class="rank-band">
+            <div class="rank-row">
+              <span class="rank-label">Arcana</span>
+              <span class="arcana-box"><span class="p5-title">The Fool</span></span>
+              <span class="rank-label">Rank</span>
+              <span class="rank-num"><span class="p5-title">MAX</span></span>
+            </div>
+            <div class="rank-stars" role="img" aria-label="Rank 10 of 10">
+              <i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i><i style="--i:8"></i><i style="--i:9"></i>
+            </div>
+          </div>
+
+          <div class="ability">
+            <span class="ability-tag p5-title">New Ability</span>
+            <div class="ability-box">
+              <div class="ability-in">
+                <div class="ability-item" style="--i:0">
+                  <h4><span class="ability-icon"></span>Application Security</h4>
+                  <p>Bachelor of Engineering student specializing in <strong>application security and software development</strong>. Proficient in Python, Java, C#, and JavaScript frameworks with hands-on experience in cryptography, socket programming, and API security.</p>
+                </div>
+                <div class="ability-item" style="--i:1">
+                  <h4><span class="ability-icon"></span>Security-First Full Stack</h4>
+                  <p>I am currently pursuing my <span class="stamp">Bachelor of Engineering</span> at P.E.S Modern College of Engineering, Pune University. I combine security-first thinking with full-stack development, building applications that are both functional and resilient. Certified in <span class="stamp">OWASP Top 10</span>, <span class="stamp">HIPAA compliance</span>, and secure coding practices, I specialize in making software leak-free, scalable, and accessible.</p>
+                </div>
+                <div class="ability-item" style="--i:2">
+                  <h4><span class="ability-icon"></span>Built to Work Securely</h4>
+                  <p>From building agriculture intelligence apps powered by Google Generative AI to crafting full-stack monorepos with Next.js and Fastify, I thrive on turning complex problems into clean, working code. Whether I am architecting secure APIs, training XGBoost models for loan default prediction, or building 3D pathfinding visualizers, I am driven by the belief that the best technology is built not just to work, but to work <em>securely</em> for real people.</p>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -176,7 +252,6 @@
     <div id="audio-dock">
       <button type="button" id="bgm-mute" aria-pressed="false" aria-label="Mute music">BGM</button>
       <input id="bgm-vol" type="range" min="0" max="100" value="35" aria-label="Music volume">
-      <span id="clock"></span>
     </div>
   </div>
 </div>
